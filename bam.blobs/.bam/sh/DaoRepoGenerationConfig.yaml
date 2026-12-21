@@ -1,6 +1,6 @@
 TypeAssembly: ../../bam.blobs.csproj
 SchemaName: LocalBlobData
 FromNamespace: Bam.Blobs.Data.Local
-WriteSourceTo: ../../Generated.Dao
+WriteSourceTo: ../../Data/Local/Generated.Dao
 CheckForIds: true
 UseInheritanceSchema: false
