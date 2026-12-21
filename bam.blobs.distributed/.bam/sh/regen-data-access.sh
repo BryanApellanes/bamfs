@@ -1,4 +1,4 @@
 #!/bin/bash
 
 rm -fr ../../Generated.Dao
-bamdb --generateSchemaRepository
+bamdb --generateSchemaRepository --configuration=Release
