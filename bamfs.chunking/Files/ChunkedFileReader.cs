@@ -1,6 +1,4 @@
-﻿
-
-//using Bam.Net.Services.Data;
+﻿using System.Security.Cryptography;
 
 namespace Bam.Chunking
 {
@@ -23,7 +21,10 @@ namespace Bam.Chunking
             OriginalFileName = file.Name;
             OriginalDirectory = file.Directory?.FullName;
             ChunkLength = chunkLength;
-            FileHash = file.Sha256();
+            using (FileStream stream = file.OpenRead())
+            {
+                FileHash = SHA256.HashData(stream).ToHexString();
+            }
             FileLength = file.Length;
             WholeChunkCount = Math.Floor((decimal)file.Length / (decimal)chunkLength);
             TailLength = FileLength % ChunkLength;
@@ -69,12 +70,15 @@ namespace Bam.Chunking
             }
         }
 
+        /// <inheritdoc cref="this[long]"/>
+        public FileChunk this[int chunkIndex] => this[(long)chunkIndex];
+
         /// <summary>
         /// Gets the <see cref="FileChunk"/> at the specified index by reading the corresponding segment from the file.
         /// </summary>
         /// <param name="chunkIndex">The zero-based index of the chunk to retrieve.</param>
         /// <returns>The <see cref="FileChunk"/> at the specified index.</returns>
-        public FileChunk this[int chunkIndex]
+        public FileChunk this[long chunkIndex]
         {
             get
             {
@@ -90,13 +94,16 @@ namespace Bam.Chunking
             }
         }
 
+        /// <inheritdoc cref="ReadChunk(long, out long)"/>
+        public byte[] ReadChunk(int chunkIndex, out long streamIndex) => ReadChunk((long)chunkIndex, out streamIndex);
+
         /// <summary>
         /// Reads the chunk data at the specified index from the file.
         /// </summary>
         /// <param name="chunkIndex">The zero-based index of the chunk to read.</param>
         /// <param name="streamIndex">When this method returns, contains the byte offset in the file where the chunk begins.</param>
         /// <returns>A byte array containing the chunk data.</returns>
-        public byte[] ReadChunk(int chunkIndex, out long streamIndex)
+        public byte[] ReadChunk(long chunkIndex, out long streamIndex)
         {
             Args.ThrowIf<ArgumentOutOfRangeException>(chunkIndex < 0 || chunkIndex > (ChunkCount - 1), "ChunkIndex out of range: {0}", chunkIndex);
             if (PartialTail && chunkIndex == ChunkCount - 1)
@@ -134,7 +141,7 @@ namespace Bam.Chunking
         /// <returns>An enumerable of <see cref="ChunkedFileDataDescriptor"/> for each chunk.</returns>
         public IEnumerable<ChunkedFileDataDescriptor> ToChunkedFileDataDescriptor()
         {
-            for(int i = 0; i < ChunkCount; i++)
+            for (long i = 0; i < ChunkCount; i++)
             {
                 FileChunk chunk = this[i];
                 yield return new ChunkedFileDataDescriptor
@@ -151,7 +158,7 @@ namespace Bam.Chunking
         protected long TailStreamIndex => (long)WholeChunkCount * ChunkLength;
 
         protected FileInfo File { get; set; }
-        private byte[] ReadWholeFileSystemChunk(int chunkIndex, out long streamIndex)
+        private byte[] ReadWholeFileSystemChunk(long chunkIndex, out long streamIndex)
         {
             streamIndex = chunkIndex * ChunkLength;
             byte[] buffer = new byte[ChunkLength];
